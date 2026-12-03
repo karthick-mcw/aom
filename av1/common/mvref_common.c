@@ -948,9 +948,17 @@ static int motion_field_projection(AV1_COMMON *cm,
 
   if (dir == 2) start_to_current_frame_offset = -start_to_current_frame_offset;
 
+  // abs(start_to_current_frame_offset) is loop-invariant: when it exceeds
+  // MAX_FRAME_DISTANCE, pos_valid is false for every block below (the
+  // function still reports success, it just has nothing to project), so
+  // skip the whole mi_rows x mi_cols walk instead of re-testing this on
+  // every block.
+  if (abs(start_to_current_frame_offset) > MAX_FRAME_DISTANCE) return 1;
+
   MV_REF *mv_ref_base = start_frame_buf->mvs;
   const int mvs_rows = (cm->mi_params.mi_rows + 1) >> 1;
   const int mvs_cols = (cm->mi_params.mi_cols + 1) >> 1;
+  const int tpl_stride = cm->mi_params.mi_stride >> 1;
 
   for (int blk_row = 0; blk_row < mvs_rows; ++blk_row) {
     for (int blk_col = 0; blk_col < mvs_cols; ++blk_col) {
@@ -964,8 +972,7 @@ static int motion_field_projection(AV1_COMMON *cm,
 
         int pos_valid =
             abs(ref_frame_offset) <= MAX_FRAME_DISTANCE &&
-            ref_frame_offset > 0 &&
-            abs(start_to_current_frame_offset) <= MAX_FRAME_DISTANCE;
+            ref_frame_offset > 0;
 
         if (pos_valid) {
           av1_get_mv_projection(&this_mv.as_mv, fwd_mv,
@@ -976,7 +983,7 @@ static int motion_field_projection(AV1_COMMON *cm,
         }
 
         if (pos_valid) {
-          const int mi_offset = mi_r * (cm->mi_params.mi_stride >> 1) + mi_c;
+          const int mi_offset = mi_r * tpl_stride + mi_c;
 
           tpl_mvs_base[mi_offset].mfmv0.as_mv.row = fwd_mv.row;
           tpl_mvs_base[mi_offset].mfmv0.as_mv.col = fwd_mv.col;
