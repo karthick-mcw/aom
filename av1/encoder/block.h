@@ -15,6 +15,8 @@
 #ifndef AOM_AV1_ENCODER_BLOCK_H_
 #define AOM_AV1_ENCODER_BLOCK_H_
 
+#include <stddef.h>
+
 #include "av1/common/blockd.h"
 #include "av1/common/entropymv.h"
 #include "av1/common/entropy.h"
@@ -814,6 +816,11 @@ typedef struct {
   int *dv_costs[2];
 } IntraBCMVCosts;
 
+//! Size in bytes of the coefficient CDFs at the start of FRAME_CONTEXT.
+#define AV1_COEFF_CDF_BYTES                  \
+  (offsetof(FRAME_CONTEXT, coeff_br_cdf) + \
+   sizeof(((FRAME_CONTEXT *)0)->coeff_br_cdf))
+
 /*! \brief Holds the costs needed to encode the coefficients
  */
 typedef struct {
@@ -821,6 +828,15 @@ typedef struct {
   LV_MAP_COEFF_COST coeff_costs[TX_SIZES][PLANE_TYPES];
   //! Costs for coding the eobs.
   LV_MAP_EOB_COST eob_costs[7][2];
+  //! Coefficient CDFs (the leading fields of FRAME_CONTEXT, txb_skip_cdf
+  //! through coeff_br_cdf) the costs above were last computed from. The costs
+  //! are a pure function of these CDFs and num_planes, so av1_fill_coeff_costs()
+  //! can skip the refill when neither has changed.
+  uint8_t cdf_snapshot[AV1_COEFF_CDF_BYTES];
+  //! num_planes used for the last fill.
+  int snapshot_num_planes;
+  //! Nonzero once cdf_snapshot holds the inputs of the current costs.
+  int snapshot_valid;
 } CoeffCosts;
 
 /*!\cond */
