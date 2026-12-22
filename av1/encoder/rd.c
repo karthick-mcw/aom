@@ -647,6 +647,12 @@ static void set_block_thresholds(const AV1_COMMON *cm, RD_OPT *rd,
 void av1_fill_coeff_costs(CoeffCosts *coeff_costs, FRAME_CONTEXT *fc,
                           const int num_planes) {
   static_assert(BR_CDF_SIZE == 4, "");
+  static_assert(offsetof(FRAME_CONTEXT, txb_skip_cdf) == 0, "");
+  if (coeff_costs->snapshot_valid &&
+      coeff_costs->snapshot_num_planes == num_planes &&
+      !memcmp(coeff_costs->cdf_snapshot, fc, AV1_COEFF_CDF_BYTES)) {
+    return;
+  }
   const int nplanes = AOMMIN(num_planes, PLANE_TYPES);
   for (int plane = 0; plane < nplanes; ++plane) {
     av1_cost_tokens_from_cdf_batch(coeff_costs->eob_costs[0][plane].eob_cost[0],
@@ -741,6 +747,9 @@ void av1_fill_coeff_costs(CoeffCosts *coeff_costs, FRAME_CONTEXT *fc,
       }
     }
   }
+  memcpy(coeff_costs->cdf_snapshot, fc, AV1_COEFF_CDF_BYTES);
+  coeff_costs->snapshot_num_planes = num_planes;
+  coeff_costs->snapshot_valid = 1;
 }
 
 void av1_fill_mv_costs(const nmv_context *nmvc, int integer_mv, int usehp,
